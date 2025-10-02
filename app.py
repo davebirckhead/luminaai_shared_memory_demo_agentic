@@ -11,187 +11,24 @@ from agents.cs import update_onboarding_and_health
 from agents.planner import plan_workflow
 from tools.box_tool import search as box_search
 from agents.coordinator import make_exec_summary
-from evals import basic_checks
+from evals import basic_checks, memory_guardrails
 from llm import USE_OPENAI
+from context import pack_context
 
-APP_TITLE = "LuminaAI — GTM Agent Demo (Lead → Account with Shared Memory, Agentic)"
+APP_TITLE = "LuminaAI — GTM Agent Demo (Context-Aware Agentic)"
 DATA_PATH = Path("data")
 STORE_FILE = DATA_PATH / "shared_memory.json"
 SAMPLE_EVENTS_FILE = DATA_PATH / "sample_events.json"
-LOGO_FILE = Path(__file__).parent / "assets" / "logo.png"
+LOGO_FILE = Path("assets") / "luminaai_logo.txt"
 
-st.set_page_config(page_title="LuminaAI GTM Agents Demo", layout="wide", initial_sidebar_state="expanded")
-
-# Anthropic-inspired styling
-st.markdown("""
-<style>
-    /* Import system fonts similar to Anthropic */
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
-    /* Global styles */
-    html, body, [class*="css"] {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    }
-
-    /* Main background - light neutral */
-    .stApp {
-        background-color: #fafaf9;
-    }
-
-    /* Sidebar styling */
-    [data-testid="stSidebar"] {
-        background-color: #ffffff;
-        border-right: 1px solid #e7e5e4;
-    }
-
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2 {
-        color: #131314;
-        font-weight: 600;
-    }
-
-    /* Headers */
-    h1, h2, h3, h4, h5, h6 {
-        color: #131314;
-        font-weight: 600;
-        letter-spacing: -0.02em;
-    }
-
-    /* Logo styling */
-    .logo-container {
-        text-align: center;
-        margin-bottom: 2rem;
-    }
-
-    .logo-container img {
-        max-width: 100%;
-        height: auto;
-        border-radius: 12px;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    }
-
-    /* Buttons */
-    .stButton button {
-        background-color: #d97757;
-        color: white !important;
-        border: none;
-        border-radius: 8px;
-        padding: 0.5rem 1.5rem;
-        font-weight: 500;
-        transition: all 0.2s ease;
-        box-shadow: 0 2px 4px rgba(217, 119, 87, 0.2);
-    }
-
-    .stButton button:hover {
-        background-color: #c76647;
-        color: white !important;
-        box-shadow: 0 4px 8px rgba(217, 119, 87, 0.3);
-        transform: translateY(-1px);
-    }
-
-    .stButton button:hover p {
-        color: white !important;
-    }
-
-    /* Text inputs */
-    .stTextInput input {
-        border-radius: 8px;
-        border: 1px solid #e7e5e4;
-        padding: 0.5rem 0.75rem;
-        transition: border-color 0.2s ease;
-    }
-
-    .stTextInput input:focus {
-        border-color: #d97757;
-        box-shadow: 0 0 0 3px rgba(217, 119, 87, 0.1);
-    }
-
-    /* Selectbox */
-    .stSelectbox > div > div {
-        border-radius: 8px;
-        border-color: #e7e5e4;
-    }
-
-    /* Tabs */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-        background-color: transparent;
-    }
-
-    .stTabs [data-baseweb="tab"] {
-        background-color: #ffffff;
-        border-radius: 8px;
-        padding: 0.5rem 1.5rem;
-        color: #57534e;
-        font-weight: 500;
-        border: 1px solid #e7e5e4;
-    }
-
-    .stTabs [aria-selected="true"] {
-        background-color: #d97757;
-        color: white;
-        border-color: #d97757;
-    }
-
-    /* Expander */
-    .streamlit-expanderHeader {
-        background-color: #ffffff;
-        border: 1px solid #e7e5e4;
-        border-radius: 8px;
-        color: #131314;
-        font-weight: 500;
-    }
-
-    /* Divider */
-    hr {
-        border-color: #e7e5e4;
-        margin: 2rem 0;
-    }
-
-    /* Code blocks */
-    .stCodeBlock {
-        border-radius: 8px;
-        border: 1px solid #e7e5e4;
-    }
-
-    /* JSON viewer */
-    .stJson {
-        background-color: #ffffff;
-        border: 1px solid #e7e5e4;
-        border-radius: 8px;
-    }
-
-    /* Success/Error messages */
-    .stSuccess {
-        background-color: #dcfce7;
-        color: #166534;
-        border-radius: 8px;
-    }
-
-    .stError {
-        background-color: #fee2e2;
-        color: #991b1b;
-        border-radius: 8px;
-    }
-
-    .stInfo {
-        background-color: #dbeafe;
-        color: #1e40af;
-        border-radius: 8px;
-    }
-
-    /* Caption text */
-    .caption {
-        color: #78716c;
-        font-size: 0.875rem;
-    }
-</style>
-""", unsafe_allow_html=True)
+st.set_page_config(page_title="LuminaAI GTM Agents Demo", layout="wide")
 
 def banner():
-    # Use absolute path based on script location
-    script_dir = Path(__file__).parent.absolute()
-    logo_path = script_dir / "assets" / "lumina-logo.png"
-    st.image(str(logo_path), width=400)
+    try:
+        logo = Path(LOGO_FILE).read_text()
+        st.code(logo, language="text")
+    except Exception:
+        st.title(APP_TITLE)
 
 def load_sample_events() -> Dict[str, Any]:
     return json.loads(SAMPLE_EVENTS_FILE.read_text())
@@ -202,10 +39,6 @@ def load_store() -> MemoryStore:
 def reset_store():
     STORE_FILE.write_text(json.dumps({}, indent=2))
 
-def pretty_json(obj):
-    st.json(json.loads(json.dumps(obj, indent=2, default=str)))
-
-# --- UI ---
 banner()
 st.sidebar.header("Controls")
 st.sidebar.caption("LLM: " + ("OpenAI" if USE_OPENAI else "Fallback (deterministic)"))
@@ -227,10 +60,16 @@ store = load_store()
 
 # Planner
 st.divider()
-st.subheader("Planner")
+st.subheader("🧭 Planner")
 user_goal = st.text_input("Goal", value="Convert lead to enterprise account, prep AE with docs, and set up a 2-week pilot.")
 if st.button("Plan workflow"):
-    plan = plan_workflow(user_goal)
+    snapshot = None
+    try:
+        db = json.loads(Path(STORE_FILE).read_text())
+        snapshot = list(db.values())[0]
+    except Exception:
+        snapshot = None
+    plan = plan_workflow(user_goal, memory_snapshot=snapshot)
     st.session_state["plan"] = plan
     st.success("Plan created.")
 if "plan" in st.session_state:
@@ -248,7 +87,7 @@ with col1:
 with col2:
     if st.button("2) Sales — enrich & qualify + draft email"):
         out = enrich_and_qualify(store, lead_id=lead_choice, owner="AE: Jane Doe", stage="SQL",
-                                 notes="Initiative: AI assistant for enterprise workflows; Champion: VP Ops",
+                                 notes="Initiative: AI assistant for enterprise workflows; Security concern noted",
                                  score=0.81,
                                  firmographics={"employee_count": 650, "industry": "AI Research & Products", "region": "US"},
                                  run_id=run_id)
@@ -267,22 +106,47 @@ with col3:
         with st.expander("Onboarding summary (LLM)", expanded=False):
             st.code(out["onboarding_summary"], language="text")
 
-# Tools & Docs retrieval (simulated Box)
+# Tools & Docs retrieval (context-aware query)
 st.divider()
-st.subheader("Tool Calls")
-q = st.text_input("Retrieve docs for AE (search query)", value="security enterprise pricing sla")
+st.subheader("🧰 Tool Calls")
+try:
+    db = json.loads(Path(STORE_FILE).read_text())
+    acc_id = list(db.keys())[0]
+    packed = pack_context(db[acc_id])
+    query_terms = []
+    if any(e.get("type")=="page_view" and "/pricing" in e.get("path","") for e in packed["top_intent_events"]):
+        query_terms += ["pricing","enterprise"]
+    if "security" in (packed.get("last_sales_note","").lower()):
+        query_terms += ["security","compliance","sso","saml"]
+    if packed["stage"] in {"SQL","SAO"}:
+        query_terms += ["sla","support"]
+    default_query = " ".join(query_terms) or "pricing security sla"
+except Exception:
+    default_query = "pricing security sla"
+
+q = st.text_input("Retrieve docs for AE (search query)", value=default_query)
 if st.button("Search AE docs"):
     results = box_search(q)
     if results:
         for r in results:
             st.write(f"**{r['doc']['name']}** — score {r['score']}")
             st.caption(r['doc']['excerpt'])
+        try:
+            db = json.loads(Path(STORE_FILE).read_text())
+            acc_id = list(db.keys())[0]
+            issues = memory_guardrails(db[acc_id], results)
+            if issues:
+                st.warning("Guardrail warnings:")
+                for i in issues:
+                    st.write(f"- {i}")
+        except Exception as e:
+            st.caption(f"(Guardrails skipped: {e})")
     else:
         st.info("No docs found.")
 
 # Coordinator summary
 st.divider()
-st.subheader("Coordinator Summary")
+st.subheader("🧑‍✈️ Coordinator Summary")
 if st.button("Compile exec summary"):
     try:
         db = json.loads(Path(STORE_FILE).read_text())

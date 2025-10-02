@@ -94,7 +94,8 @@ class MemoryStore:
         return acc
 
     def get_or_create(self, account_id: str) -> AccountMemory:
-        return self.get(account_id) or AccountMemory(account_id=account_id)
+        acc = self.get(account_id)
+        return acc or AccountMemory(account_id=account_id)
 
 def new_run_id() -> str:
     return str(uuid.uuid4())[:8]

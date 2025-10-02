@@ -1,11 +1,24 @@
 
 from typing import Dict, Any
 from llm import generate
+from context import pack_context
 
-def plan_workflow(user_goal: str) -> Dict[str, Any]:
+def plan_workflow(user_goal: str, memory_snapshot: Dict[str, Any] | None = None) -> Dict[str, Any]:
     system = "You are a planning agent that decomposes GTM goals into executable steps with tools."
     classification = generate(system, f"Classify goal: {user_goal}. Output: goal_class=<value>.")
-    plan_text = generate(system, f"Create a multi-step plan for: {user_goal}. Include reasons and specify agents and tools. Also explicitly 'create a multi-step plan'.")
+    rules = []
+    if memory_snapshot:
+        ctx = pack_context(memory_snapshot)
+        if (ctx["company"].get("employee_count") or 0) < 50:
+            rules.append("Prefer self-serve path; Sales optional.")
+        if any(e.get("type")=="page_view" and "/pricing" in (e.get("path","")) for e in ctx["top_intent_events"]):
+            rules.append("Retrieve pricing & SLA docs for AE.")
+        if ctx.get("usage_summary"):
+            rules.append("Skip basic discovery; propose pilot success metrics directly.")
+    else:
+        ctx = {}
+
+    plan_text = generate(system, f"Create a multi-step plan for: {user_goal}. Context: {ctx}. Apply rules: {rules}")
     return {
         "classification": classification,
         "plan": plan_text,
