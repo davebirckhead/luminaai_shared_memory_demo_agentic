@@ -1,0 +1,48 @@
+{
+  "lead_101": {
+    "email": "alex.rivera@luminaai.com",
+    "events": [
+      {
+        "type": "content_download",
+        "asset": "AI Safety Report 2025.pdf"
+      },
+      {
+        "type": "page_view",
+        "path": "/pricing",
+        "dwell_sec": 55
+      },
+      {
+        "type": "signup",
+        "plan": "Pro Trial"
+      }
+    ]
+  },
+  "lead_102": {
+    "email": "priya.shah@luminaai.com",
+    "events": [
+      {
+        "type": "webinar_attend",
+        "topic": "Agentic Workflows in the Enterprise"
+      },
+      {
+        "type": "page_view",
+        "path": "/enterprise",
+        "dwell_sec": 78
+      }
+    ]
+  },
+  "lead_201": {
+    "email": "sam.kim@novantai.org",
+    "events": [
+      {
+        "type": "content_download",
+        "asset": "RAG Systems Guide.pdf"
+      },
+      {
+        "type": "page_view",
+        "path": "/docs/api",
+        "dwell_sec": 120
+      }
+    ]
+  }
+}
